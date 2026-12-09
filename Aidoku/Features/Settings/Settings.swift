@@ -429,6 +429,11 @@ extension Settings {
                 value: .toggle(.init())
             ),
             .init(
+                key: "Reader.pageTranslation",
+                title: "页面翻译（英/韩/日→中文）",
+                value: .toggle(.init())
+            ),
+            .init(
                 key: "Reader.hideBarsOnSwipe",
                 title: NSLocalizedString("HIDE_BARS_ON_SWIPE"),
                 value: .toggle(.init())

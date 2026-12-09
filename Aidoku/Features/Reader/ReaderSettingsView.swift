@@ -295,6 +295,13 @@ extension ReaderSettingsView {
                         value: .toggle(.init())
                     )
                 )
+                SettingView(
+                    setting: .init(
+                        key: "Reader.pageTranslation",
+                        title: "页面翻译（英/韩/日→中文）",
+                        value: .toggle(.init())
+                    )
+                )
             }
             SettingView(
                 setting: .init(

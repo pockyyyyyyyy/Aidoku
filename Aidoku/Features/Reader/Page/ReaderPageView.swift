@@ -56,6 +56,8 @@ class ReaderPageView: UIView {
     }
 
     private var completion: ((Bool) -> Void)?
+    private let translationOverlayView = TranslationOverlayView()
+    private var translationTask: Task<Void, Never>?
 
     // MARK: - Reload functionality properties
     private var currentPage: Page?
@@ -98,6 +100,9 @@ class ReaderPageView: UIView {
         imageView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(imageView)
 
+        translationOverlayView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.addSubview(translationOverlayView)
+
         dictionaryOverlayContainerView.translatesAutoresizingMaskIntoConstraints = false
         dictionaryOverlayContainerView.backgroundColor = .clear
         dictionaryOverlayContainerView.isUserInteractionEnabled = true
@@ -119,6 +124,11 @@ class ReaderPageView: UIView {
             imageView.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor),
             imageView.centerXAnchor.constraint(equalTo: centerXAnchor),
             imageView.centerYAnchor.constraint(equalTo: centerYAnchor),
+
+            translationOverlayView.topAnchor.constraint(equalTo: imageView.topAnchor),
+            translationOverlayView.leadingAnchor.constraint(equalTo: imageView.leadingAnchor),
+            translationOverlayView.trailingAnchor.constraint(equalTo: imageView.trailingAnchor),
+            translationOverlayView.bottomAnchor.constraint(equalTo: imageView.bottomAnchor),
 
             dictionaryOverlayContainerView.topAnchor.constraint(equalTo: imageView.topAnchor),
             dictionaryOverlayContainerView.leadingAnchor.constraint(equalTo: imageView.leadingAnchor),
@@ -432,6 +442,8 @@ extension ReaderPageView {
     }
 
     func setPageText(text: String) {
+        translationTask?.cancel()
+        translationOverlayView.clear()
         cancelDictionaryTextAnalysis()
         clearDictionaryOverlays()
         imageView.image = nil
@@ -477,6 +489,7 @@ extension ReaderPageView {
         fixImageSize()
         startLiveTextAnalysis()
         scheduleDictionaryTextAnalysis()
+        schedulePageTranslation()
     }
 }
 
@@ -666,5 +679,21 @@ extension ReaderPageView {
             UIImage(cgImage: leftCGImage, scale: image.scale, orientation: image.imageOrientation),
             UIImage(cgImage: rightCGImage, scale: image.scale, orientation: image.imageOrientation)
         )
+    }
+}
+
+// MARK: - Page Translation
+extension ReaderPageView {
+    private func schedulePageTranslation() {
+        translationTask?.cancel()
+        translationOverlayView.clear()
+        guard PageTranslationSettings.isEnabled, let image = imageView.image else { return }
+        translationTask = Task { [weak self] in
+            let blocks = await PageTranslator.shared.translate(image: image)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                self?.translationOverlayView.blocks = blocks
+            }
+        }
     }
 }

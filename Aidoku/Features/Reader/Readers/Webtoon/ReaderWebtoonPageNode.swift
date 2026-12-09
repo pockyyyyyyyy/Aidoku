@@ -46,6 +46,8 @@ class ReaderWebtoonPageNode: BaseObservingCellNode {
         set { dictionaryOverlayController.onLookup = newValue }
     }
     private let dictionaryOverlayController = DictionaryOverlayController()
+    private let translationOverlayView = TranslationOverlayView()
+    private var translationTask: Task<Void, Never>?
 
     private var _textRecognizer: Any?
     @available(iOS 18.0, *)
@@ -162,6 +164,8 @@ class ReaderWebtoonPageNode: BaseObservingCellNode {
 
         cancelLiveTextAnalysis()
         cancelDictionaryTextAnalysis()
+        translationTask?.cancel()
+        translationOverlayView.clear()
         clearDisplayedImage()
         clearDictionaryOverlays()
         hasScheduledDictionaryTextAnalysis = false
@@ -551,6 +555,8 @@ extension ReaderWebtoonPageNode {
                     hasScheduledDictionaryTextAnalysis = true
                     scheduleDictionaryTextAnalysis()
                 }
+
+                schedulePageTranslation()
             }
         } else if let text {
             progressNode.isHidden = true
@@ -766,6 +772,31 @@ extension ReaderWebtoonPageNode {
             let fullKey = "\(key)-\(settingsKey)"
             let request = ImageRequest(id: fullKey, data: { Data() })
             ImagePipeline.shared.cache.removeCachedImage(for: request)
+        }
+    }
+}
+
+// MARK: - Page Translation
+extension ReaderWebtoonPageNode {
+    @MainActor
+    private func schedulePageTranslation() {
+        translationTask?.cancel()
+        translationOverlayView.clear()
+        guard PageTranslationSettings.isEnabled, let image else { return }
+
+        if translationOverlayView.superview !== imageNode.view {
+            translationOverlayView.removeFromSuperview()
+            translationOverlayView.frame = imageNode.view.bounds
+            translationOverlayView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            imageNode.view.addSubview(translationOverlayView)
+        }
+
+        translationTask = Task { [weak self] in
+            let blocks = await PageTranslator.shared.translate(image: image)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                self?.translationOverlayView.blocks = blocks
+            }
         }
     }
 }

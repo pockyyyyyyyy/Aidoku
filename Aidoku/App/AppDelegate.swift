@@ -120,6 +120,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                 "Reader.disableQuickActions": false,
                 "Reader.disableDoubleTap": false,
                 "Reader.liveText": false,
+                "Reader.pageTranslation": false,
                 "Reader.hideBarsOnSwipe": false,
                 "Reader.tapZones": "disabled",
                 "Reader.invertTapZones": false,
